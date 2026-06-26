@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pump Agent</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101113;
+      --panel: #181a1f;
+      --panel-2: #20232a;
+      --line: #30343d;
+      --text: #f4f0e8;
+      --muted: #a9adb7;
+      --good: #3ddc97;
+      --warn: #f6c85f;
+      --bad: #ff6b6b;
+      --info: #6aa9ff;
+      --accent: #ff7a45;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 6px;
+      min-height: 38px;
+      padding: 0 12px;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: var(--accent); }
+
+    input, select {
+      border: 1px solid var(--line);
+      background: #121419;
+      color: var(--text);
+      border-radius: 6px;
+      min-height: 38px;
+      padding: 0 10px;
+      width: 100%;
+    }
+
+    .shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+    }
+
+    aside {
+      border-right: 1px solid var(--line);
+      background: #13151a;
+      padding: 18px;
+    }
+
+    main {
+      padding: 20px;
+      overflow-x: auto;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      font-size: 13px;
+      margin: 20px 0 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      margin: 12px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat, .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .stat {
+      padding: 14px;
+      min-height: 86px;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .stat strong {
+      font-size: 25px;
+      line-height: 1;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(720px, 1fr) 340px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px;
+      text-align: left;
+      vertical-align: middle;
+      font-size: 13px;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: #151820;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    tr:hover td { background: #1c2028; }
+
+    .token {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .token strong, .truncate {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .token small {
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      min-height: 24px;
+      padding: 0 8px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .buy { color: var(--good); border-color: rgba(61, 220, 151, .5); }
+    .watch { color: var(--info); border-color: rgba(106, 169, 255, .5); }
+    .avoid { color: var(--bad); border-color: rgba(255, 107, 107, .5); }
+    .hold { color: var(--warn); border-color: rgba(246, 200, 95, .5); }
+
+    .bar {
+      height: 8px;
+      background: #101217;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .bar i {
+      display: block;
+      height: 100%;
+      width: var(--w);
+      background: var(--c);
+    }
+
+    .panel {
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .alerts {
+      display: grid;
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .alerts li {
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--info);
+      border-radius: 6px;
+      padding: 10px;
+      background: #151820;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .alerts li.bad { border-left-color: var(--bad); }
+    .alerts li.good { border-left-color: var(--good); }
+    .alerts li.warn { border-left-color: var(--warn); }
+
+    .paper-log {
+      display: grid;
+      gap: 8px;
+      max-height: 280px;
+      overflow: auto;
+    }
+
+    .paper-log div {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .hidden-file {
+      display: none;
+    }
+
+    .data-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .status-line {
+      display: block;
+      min-height: 36px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .footer-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      margin-top: 18px;
+    }
+
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 1fr; }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); }
+      .toolbar { align-items: flex-start; flex-direction: column; }
+      .stats { grid-template-columns: repeat(2, minmax(140px, 1fr)); }
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 560px) {
+      main, aside { padding: 14px; }
+      .stats { grid-template-columns: 1fr; }
+      .toolbar-actions { width: 100%; }
+      .toolbar-actions button { flex: 1 1 140px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <h1>Pump Agent</h1>
+      <p class="sub">Read-only market scanner, risk filter, and paper-trading lab.</p>
+
+      <h2>Strategy</h2>
+      <label>
+        Mode
+        <select id="mode">
+          <option value="balanced">Balanced</option>
+          <option value="defensive">Defensive</option>
+          <option value="aggressive">Aggressive</option>
+        </select>
+      </label>
+      <label>
+        Max paper position, SOL
+        <input id="maxPosition" type="number" min="0.01" step="0.01" value="0.25">
+      </label>
+      <label>
+        Minimum liquidity, SOL
+        <input id="minLiquidity" type="number" min="1" step="1" value="25">
+      </label>
+      <label>
+        Max top holder %
+        <input id="maxTopHolder" type="number" min="1" max="100" step="1" value="18">
+      </label>
+      <label>
+        Stop loss %
+        <input id="stopLoss" type="number" min="1" max="95" step="1" value="18">
+      </label>
+      <label>
+        Take profit %
+        <input id="takeProfit" type="number" min="1" max="1000" step="1" value="55">
+      </label>
+
+      <h2>Data</h2>
+      <div class="data-actions">
+        <button id="loadLive">Fetch live</button>
+        <button id="toggleAuto">Auto off</button>
+        <button id="loadSample">Sample</button>
+        <button id="importJson">Import JSON</button>
+      </div>
+      <span class="status-line" id="dataStatus">Source: sample feed</span>
+      <input class="hidden-file" id="file" type="file" accept="application/json,.json">
+
+      <p class="footer-note">
+        This prototype never connects to Phantom, never stores keys, and never sends orders.
+        Use it for analysis, alerts, and paper trading only.
+      </p>
+    </aside>
+
+    <main>
+      <div class="toolbar">
+        <div>
+          <h1>Market Watch</h1>
+          <p class="sub">Scores are rebuilt instantly when settings or feed data changes.</p>
+        </div>
+        <div class="toolbar-actions">
+          <button id="runScan">Run scan</button>
+          <button id="paperBuy">Paper buy best</button>
+          <button id="exportReport">Export report</button>
+        </div>
+      </div>
+
+      <section class="stats">
+        <div class="stat"><span>Tokens scanned</span><strong id="statTokens">0</strong></div>
+        <div class="stat"><span>Paper equity</span><strong id="statEquity">0 SOL</strong></div>
+        <div class="stat"><span>Open positions</span><strong id="statPositions">0</strong></div>
+        <div class="stat"><span>High risk</span><strong id="statRisk">0</strong></div>
+      </section>
+
+      <section class="grid">
+        <div class="panel">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 21%">Token</th>
+                <th style="width: 12%">Signal</th>
+                <th style="width: 13%">Score</th>
+                <th style="width: 12%">Liquidity</th>
+                <th style="width: 12%">Volume</th>
+                <th style="width: 12%">Top Holder</th>
+                <th style="width: 18%">Risk Flags</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+
+        <div>
+          <div class="panel">
+            <h1>Alerts</h1>
+            <ul class="alerts" id="alerts"></ul>
+          </div>
+          <div class="panel">
+            <h1>Paper Trades</h1>
+            <div class="paper-log" id="paperLog"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const sampleFeed = [
+      {
+        name: "FIZZY",
+        symbol: "FIZ",
+        mint: "Fizzy111111111111111111111111111111111111",
+        ageMinutes: 42,
+        liquiditySol: 62,
+        volume5mSol: 18,
+        volume1hSol: 96,
+        priceChange5mPct: 24,
+        priceChange1hPct: 118,
+        topHolderPct: 11,
+        devHoldingPct: 4,
+        uniqueHolders: 730,
+        buySellRatio: 1.38,
+        mintAuthority: false,
+        freezeAuthority: false,
+        website: true,
+        socialScore: 68,
+        priceSol: 0.0000018
+      },
+      {
+        name: "LOUD",
+        symbol: "LOUD",
+        mint: "Loud222222222222222222222222222222222222",
+        ageMinutes: 14,
+        liquiditySol: 19,
+        volume5mSol: 42,
+        volume1hSol: 66,
+        priceChange5mPct: 92,
+        priceChange1hPct: 160,
+        topHolderPct: 31,
+        devHoldingPct: 22,
+        uniqueHolders: 185,
+        buySellRatio: 2.4,
+        mintAuthority: true,
+        freezeAuthority: false,
+        website: false,
+        socialScore: 34,
+        priceSol: 0.0000032
+      },
+      {
+        name: "BREAD",
+        symbol: "BRD",
+        mint: "Bread33333333333333333333333333333333333",
+        ageMinutes: 210,
+        liquiditySol: 144,
+        volume5mSol: 7,
+        volume1hSol: 74,
+        priceChange5mPct: 4,
+        priceChange1hPct: 36,
+        topHolderPct: 9,
+        devHoldingPct: 3,
+        uniqueHolders: 1420,
+        buySellRatio: 1.07,
+        mintAuthority: false,
+        freezeAuthority: false,
+        website: true,
+        socialScore: 55,
+        priceSol: 0.0000091
+      },
+      {
+        name: "SPOOF",
+        symbol: "SPF",
+        mint: "Spoof44444444444444444444444444444444444",
+        ageMinutes: 8,
+        liquiditySol: 11,
+        volume5mSol: 29,
+        volume1hSol: 32,
+        priceChange5mPct: -38,
+        priceChange1hPct: 210,
+        topHolderPct: 47,
+        devHoldingPct: 33,
+        uniqueHolders: 88,
+        buySellRatio: 0.36,
+        mintAuthority: true,
+        freezeAuthority: true,
+        website: false,
+        socialScore: 12,
+        priceSol: 0.0000007
+      },
+      {
+        name: "ORBIT",
+        symbol: "ORB",
+        mint: "Orbit555555555555555555555555555555555555",
+        ageMinutes: 74,
+        liquiditySol: 88,
+        volume5mSol: 23,
+        volume1hSol: 134,
+        priceChange5mPct: 16,
+        priceChange1hPct: 72,
+        topHolderPct: 15,
+        devHoldingPct: 6,
+        uniqueHolders: 920,
+        buySellRatio: 1.22,
+        mintAuthority: false,
+        freezeAuthority: false,
+        website: true,
+        socialScore: 81,
+        priceSol: 0.0000046
+      }
+    ];
+
+    let feed = [...sampleFeed];
+    let scored = [];
+    let cashSol = 5;
+    let positions = [];
+    let autoRefreshId = null;
+    let dataSource = "sample feed";
+
+    const els = {
+      mode: document.querySelector("#mode"),
+      maxPosition: document.querySelector("#maxPosition"),
+      minLiquidity: document.querySelector("#minLiquidity"),
+      maxTopHolder: document.querySelector("#maxTopHolder"),
+      stopLoss: document.querySelector("#stopLoss"),
+      takeProfit: document.querySelector("#takeProfit"),
+      rows: document.querySelector("#rows"),
+      alerts: document.querySelector("#alerts"),
+      paperLog: document.querySelector("#paperLog"),
+      statTokens: document.querySelector("#statTokens"),
+      statEquity: document.querySelector("#statEquity"),
+      statPositions: document.querySelector("#statPositions"),
+      statRisk: document.querySelector("#statRisk"),
+      dataStatus: document.querySelector("#dataStatus"),
+      file: document.querySelector("#file")
+    };
+
+    function settings() {
+      return {
+        mode: els.mode.value,
+        maxPosition: Number(els.maxPosition.value),
+        minLiquidity: Number(els.minLiquidity.value),
+        maxTopHolder: Number(els.maxTopHolder.value),
+        stopLoss: Number(els.stopLoss.value),
+        takeProfit: Number(els.takeProfit.value)
+      };
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function money(value) {
+      return `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 })} SOL`;
+    }
+
+    function pct(value) {
+      if (value === null || value === undefined || Number.isNaN(Number(value))) return "n/a";
+      return `${Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
+    }
+
+    function tokenFlags(token, cfg) {
+      const flags = [];
+      if (token.mintAuthority) flags.push("mint authority");
+      if (token.freezeAuthority) flags.push("freeze authority");
+      if (token.isBanned) flags.push("banned");
+      if (token.nsfw) flags.push("nsfw");
+      if (token.liquiditySol < cfg.minLiquidity) flags.push("thin liquidity");
+      if (token.topHolderPct === null || token.topHolderPct === undefined) flags.push("holder data unavailable");
+      else if (token.topHolderPct > cfg.maxTopHolder) flags.push("top holder");
+      if (token.devHoldingPct === null || token.devHoldingPct === undefined) flags.push("dev data unavailable");
+      else if (token.devHoldingPct > 15) flags.push("dev heavy");
+      if (token.uniqueHolders === null || token.uniqueHolders === undefined) flags.push("holder count unavailable");
+      else if (token.uniqueHolders < 150) flags.push("few holders");
+      if (token.volume5mSol === 0 && token.source === "pump.fun") flags.push("volume unavailable");
+      if (token.buySellRatio > 2.2) flags.push("buy spike");
+      if (token.buySellRatio < 0.55) flags.push("sell pressure");
+      if (token.priceChange5mPct < -20) flags.push("dumping");
+      return flags;
+    }
+
+    function scoreToken(token, cfg) {
+      const flags = tokenFlags(token, cfg);
+      const modeBias = cfg.mode === "aggressive" ? 8 : cfg.mode === "defensive" ? -8 : 0;
+      const liquidity = clamp(token.liquiditySol / Math.max(cfg.minLiquidity, 1), 0, 2) * 12;
+      const holders = token.uniqueHolders === null || token.uniqueHolders === undefined
+        ? 4
+        : clamp(token.uniqueHolders / 1000, 0, 1.5) * 12;
+      const volume = clamp(token.volume5mSol / 25, 0, 1.5) * 10;
+      const momentum = clamp((token.priceChange5mPct + token.priceChange1hPct / 3) / 80, -1, 1.2) * 14;
+      const social = clamp(token.socialScore / 100, 0, 1) * 8;
+      const concentrationPenalty = token.topHolderPct === null || token.topHolderPct === undefined
+        ? 8
+        : clamp((token.topHolderPct - cfg.maxTopHolder) / 25, 0, 1.4) * 18;
+      const devPenalty = token.devHoldingPct === null || token.devHoldingPct === undefined
+        ? 5
+        : clamp((token.devHoldingPct - 8) / 24, 0, 1.4) * 14;
+      const authorityPenalty = (token.mintAuthority ? 12 : 0) + (token.freezeAuthority ? 18 : 0) + (token.isBanned ? 28 : 0) + (token.nsfw ? 6 : 0);
+      const churnPenalty = token.ageMinutes < 10 ? 8 : token.ageMinutes < 30 ? 3 : 0;
+      const raw = 38 + modeBias + liquidity + holders + volume + momentum + social - concentrationPenalty - devPenalty - authorityPenalty - churnPenalty;
+      const flagRisk = flags.reduce((sum, flag) => sum + flagWeight(flag), 0);
+      const riskScore = clamp(flagRisk + concentrationPenalty + devPenalty + authorityPenalty, 0, 100);
+      const score = Math.round(clamp(raw, 0, 100));
+      let signal = "WATCH";
+      const incompleteLiveData = token.source === "pump.fun" && token.missingRiskData?.length;
+      if (flags.includes("mint authority") || flags.includes("freeze authority") || flags.includes("banned") || riskScore >= 78) signal = "AVOID";
+      else if (score >= 76 && riskScore < 42 && !incompleteLiveData) signal = "PAPER BUY";
+      else if (score < 45 || riskScore > 55) signal = "HOLD OFF";
+      return { ...token, flags, riskScore: Math.round(riskScore), score, signal };
+    }
+
+    function flagWeight(flag) {
+      const weights = {
+        "mint authority": 18,
+        "freeze authority": 24,
+        "banned": 35,
+        "nsfw": 6,
+        "thin liquidity": 12,
+        "top holder": 18,
+        "dev heavy": 14,
+        "few holders": 10,
+        "buy spike": 8,
+        "sell pressure": 8,
+        "dumping": 12,
+        "holder data unavailable": 4,
+        "dev data unavailable": 4,
+        "holder count unavailable": 4,
+        "volume unavailable": 2
+      };
+      return weights[flag] || 6;
+    }
+
+    function riskColor(score) {
+      if (score >= 75) return "var(--good)";
+      if (score >= 50) return "var(--warn)";
+      return "var(--bad)";
+    }
+
+    function signalClass(signal) {
+      if (signal === "PAPER BUY") return "buy";
+      if (signal === "AVOID") return "avoid";
+      if (signal === "HOLD OFF") return "hold";
+      return "watch";
+    }
+
+    function runScan() {
+      const cfg = settings();
+      scored = feed.map(token => scoreToken(token, cfg)).sort((a, b) => b.score - a.score);
+      render();
+    }
+
+    function render() {
+      els.rows.innerHTML = scored.map(token => `
+        <tr>
+          <td>
+            <div class="token">
+              <strong>${escapeHtml(token.name)} <span class="truncate">(${escapeHtml(token.symbol)})</span></strong>
+              <small>${escapeHtml(token.mint)}${token.url ? ` · <a href="${escapeHtml(token.url)}" target="_blank" rel="noreferrer">open</a>` : ""}</small>
+            </div>
+          </td>
+          <td><span class="pill ${signalClass(token.signal)}">${token.signal}</span></td>
+          <td>
+            <strong>${token.score}</strong>
+            <div class="bar"><i style="--w:${token.score}%;--c:${riskColor(token.score)}"></i></div>
+          </td>
+          <td>${money(token.liquiditySol)}</td>
+          <td>${money(token.volume5mSol)} / 5m</td>
+          <td>${pct(token.topHolderPct)}</td>
+          <td>${token.flags.length ? token.flags.map(escapeHtml).join(", ") : "clear"}</td>
+        </tr>
+      `).join("");
+
+      els.dataStatus.textContent = `Source: ${dataSource} · ${scored.length} token(s) · ${new Date().toLocaleTimeString()}`;
+      renderAlerts();
+      markToMarket();
+    }
+
+    function renderAlerts() {
+      const best = scored[0];
+      const highRisk = scored.filter(token => token.signal === "AVOID");
+      const buys = scored.filter(token => token.signal === "PAPER BUY");
+      const alertItems = [];
+      if (best) alertItems.push({ kind: best.score >= 70 ? "good" : "warn", text: `Top candidate: ${best.symbol} scored ${best.score} with ${best.flags.length || "no"} risk flags.` });
+      if (buys.length) alertItems.push({ kind: "good", text: `${buys.length} token(s) passed paper-buy filters. Use manual review before any real Phantom approval.` });
+      if (highRisk.length) alertItems.push({ kind: "bad", text: `${highRisk.length} token(s) failed hard risk checks: ${highRisk.map(t => t.symbol).join(", ")}.` });
+      const incomplete = scored.filter(token => token.missingRiskData?.length);
+      if (incomplete.length) alertItems.push({ kind: "warn", text: `Live Pump.fun feed is missing holder/volume fields for ${incomplete.length} token(s), so signals are conservative.` });
+      const momentum = scored.filter(token => token.priceChange5mPct > 50 && token.topHolderPct > settings().maxTopHolder);
+      if (momentum.length) alertItems.push({ kind: "warn", text: `Momentum plus concentration detected on ${momentum.map(t => t.symbol).join(", ")}.` });
+      els.alerts.innerHTML = alertItems.map(item => `<li class="${item.kind}">${escapeHtml(item.text)}</li>`).join("");
+    }
+
+    async function fetchLivePump() {
+      setStatus("Fetching live Pump.fun feed...");
+      try {
+        const response = await fetch("/api/pump/latest?limit=50&sort=created_timestamp&order=DESC");
+        if (!response.ok) throw new Error(`Live feed returned ${response.status}`);
+        const payload = await response.json();
+        feed = payload.tokens.map(normalizeToken);
+        dataSource = `${payload.source || "pump.fun"} live`;
+        addLog(`Fetched ${feed.length} live Pump.fun token(s).`);
+        runScan();
+      } catch (error) {
+        setStatus(`Live fetch failed: ${error.message}. Start server.mjs and open http://127.0.0.1:8787/.`);
+        addLog(`Live fetch failed: ${error.message}`);
+      }
+    }
+
+    function setStatus(text) {
+      els.dataStatus.textContent = text;
+    }
+
+    function toggleAutoRefresh() {
+      const button = document.querySelector("#toggleAuto");
+      if (autoRefreshId) {
+        clearInterval(autoRefreshId);
+        autoRefreshId = null;
+        button.textContent = "Auto off";
+        addLog("Auto refresh stopped.");
+        return;
+      }
+      fetchLivePump();
+      autoRefreshId = setInterval(fetchLivePump, 30000);
+      button.textContent = "Auto 30s";
+      addLog("Auto refresh started.");
+    }
+
+    function paperBuyBest() {
+      const candidate = scored.find(token => token.signal === "PAPER BUY");
+      if (!candidate) {
+        addLog("No paper-buy candidate passed the current filters.");
+        return;
+      }
+      const size = Math.min(settings().maxPosition, cashSol);
+      if (size <= 0) {
+        addLog("No paper cash available.");
+        return;
+      }
+      cashSol -= size;
+      positions.push({
+        symbol: candidate.symbol,
+        mint: candidate.mint,
+        entryPriceSol: candidate.priceSol,
+        units: size / candidate.priceSol,
+        sizeSol: size,
+        openedAt: new Date().toISOString()
+      });
+      addLog(`Paper bought ${candidate.symbol}: ${money(size)} at ${candidate.priceSol} SOL.`);
+      render();
+    }
+
+    function markToMarket() {
+      const prices = Object.fromEntries(feed.map(token => [token.mint, token.priceSol]));
+      let positionValue = 0;
+      const cfg = settings();
+      positions.forEach(position => {
+        const price = prices[position.mint] || position.entryPriceSol;
+        const value = position.units * price;
+        positionValue += value;
+        const pnlPct = ((price - position.entryPriceSol) / position.entryPriceSol) * 100;
+        if (pnlPct <= -cfg.stopLoss) addLog(`${position.symbol} crossed paper stop loss at ${pct(pnlPct)}.`);
+        if (pnlPct >= cfg.takeProfit) addLog(`${position.symbol} crossed paper take profit at ${pct(pnlPct)}.`);
+      });
+      els.statTokens.textContent = scored.length;
+      els.statEquity.textContent = money(cashSol + positionValue);
+      els.statPositions.textContent = positions.length;
+      els.statRisk.textContent = scored.filter(token => token.signal === "AVOID").length;
+    }
+
+    function addLog(text) {
+      const entry = document.createElement("div");
+      entry.textContent = `${new Date().toLocaleTimeString()} - ${text}`;
+      els.paperLog.prepend(entry);
+    }
+
+    function exportReport() {
+      const payload = {
+        createdAt: new Date().toISOString(),
+        settings: settings(),
+        cashSol,
+        positions,
+        tokens: scored
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `pump-agent-report-${Date.now()}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importFeed(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const nextFeed = Array.isArray(parsed) ? parsed : parsed.tokens;
+          if (!Array.isArray(nextFeed)) throw new Error("Expected an array or { tokens: [...] }");
+          feed = nextFeed.map(normalizeToken);
+          addLog(`Imported ${feed.length} token(s).`);
+          runScan();
+        } catch (error) {
+          addLog(`Import failed: ${error.message}`);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function normalizeToken(token) {
+      return {
+        name: String(token.name || "Unknown"),
+        symbol: String(token.symbol || "UNK"),
+        mint: String(token.mint || token.address || crypto.randomUUID()),
+        creator: String(token.creator || ""),
+        source: String(token.source || "import"),
+        url: String(token.url || ""),
+        ageMinutes: Number(token.ageMinutes || 0),
+        liquiditySol: Number(token.liquiditySol || token.liquidity || 0),
+        volume5mSol: Number(token.volume5mSol || token.volume5m || 0),
+        volume1hSol: Number(token.volume1hSol || token.volume1h || 0),
+        priceChange5mPct: Number(token.priceChange5mPct || token.priceChange5m || 0),
+        priceChange1hPct: Number(token.priceChange1hPct || token.priceChange1h || 0),
+        topHolderPct: token.topHolderPct === null || token.topHolderPct === undefined ? null : Number(token.topHolderPct),
+        devHoldingPct: token.devHoldingPct === null || token.devHoldingPct === undefined ? null : Number(token.devHoldingPct),
+        uniqueHolders: token.uniqueHolders === null || token.uniqueHolders === undefined ? null : Number(token.uniqueHolders || token.holders || 0),
+        buySellRatio: Number(token.buySellRatio || 1),
+        mintAuthority: Boolean(token.mintAuthority),
+        freezeAuthority: Boolean(token.freezeAuthority),
+        isBanned: Boolean(token.isBanned),
+        nsfw: Boolean(token.nsfw),
+        website: Boolean(token.website),
+        socialScore: Number(token.socialScore || 0),
+        priceSol: Number(token.priceSol || token.price || 0.000001),
+        marketCapSol: Number(token.marketCapSol || 0),
+        usdMarketCap: Number(token.usdMarketCap || 0),
+        complete: Boolean(token.complete),
+        lastTradeAgeSeconds: token.lastTradeAgeSeconds === null || token.lastTradeAgeSeconds === undefined ? null : Number(token.lastTradeAgeSeconds),
+        replyCount: Number(token.replyCount || 0),
+        confidence: String(token.confidence || "manual"),
+        missingRiskData: Array.isArray(token.missingRiskData) ? token.missingRiskData : []
+      };
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    document.querySelector("#runScan").addEventListener("click", runScan);
+    document.querySelector("#loadLive").addEventListener("click", fetchLivePump);
+    document.querySelector("#toggleAuto").addEventListener("click", toggleAutoRefresh);
+    document.querySelector("#paperBuy").addEventListener("click", paperBuyBest);
+    document.querySelector("#exportReport").addEventListener("click", exportReport);
+    document.querySelector("#loadSample").addEventListener("click", () => {
+      feed = [...sampleFeed];
+      dataSource = "sample feed";
+      addLog("Loaded sample feed.");
+      runScan();
+    });
+    document.querySelector("#importJson").addEventListener("click", () => els.file.click());
+    els.file.addEventListener("change", event => {
+      if (event.target.files[0]) importFeed(event.target.files[0]);
+      event.target.value = "";
+    });
+    ["mode", "maxPosition", "minLiquidity", "maxTopHolder", "stopLoss", "takeProfit"].forEach(id => {
+      document.querySelector(`#${id}`).addEventListener("input", runScan);
+    });
+
+    runScan();
+  </script>
+</body>
+</html>
